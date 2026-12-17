@@ -5,13 +5,20 @@ namespace
     const juce::Colour accent { 0xffd4af37 };
 }
 
+static void tenScale (juce::Slider& sl)
+{
+    sl.textFromValueFunction = [] (double v) { return juce::String (v * 10.0, 1); };
+    sl.valueFromTextFunction = [] (const juce::String& t) { return t.getDoubleValue() / 10.0; };
+    sl.updateText();
+}
+
 TheHorsemanEditor::TheHorsemanEditor (TheHorsemanProcessor& p)
     : AudioProcessorEditor (&p), processor (p)
 {
     setLookAndFeel (&look);
     auto& s = processor.apvts;
 
-    addAndMakeVisible (active);
+    content.addAndMakeVisible (active);
     aActive = std::make_unique<BA> (s, "active", active);
 
     setupKnob (gain,   gainL,   "GAIN");
@@ -34,13 +41,20 @@ TheHorsemanEditor::TheHorsemanEditor (TheHorsemanProcessor& p)
     aIn     = std::make_unique<SA> (s, "intrim",    inTrim);
     aOut    = std::make_unique<SA> (s, "outtrim",   outTrim);
 
+    for (auto* sl : { &gain, &volume, &treble, &cleanFade })
+        tenScale (*sl);
+
     for (int i = 0; i < processor.getNumPresets(); ++i)
         presetBox.addItem (processor.getPresetName (i), i + 1);
     presetBox.setTextWhenNothingSelected ("Presets");
     presetBox.onChange = [this] { processor.applyPreset (presetBox.getSelectedId() - 1); };
-    addAndMakeVisible (presetBox);
+    content.addAndMakeVisible (presetBox);
 
-    setSize (480, 480);
+    addAndMakeVisible (content);
+    setResizable (true, true);
+    setResizeLimits (baseW * 2 / 3, baseH * 2 / 3, baseW * 2, baseH * 2);
+    getConstrainer()->setFixedAspectRatio ((double) baseW / (double) baseH);
+    setSize (baseW, baseH);
 }
 
 TheHorsemanEditor::~TheHorsemanEditor()
@@ -55,12 +69,12 @@ void TheHorsemanEditor::setupKnob (juce::Slider& sl, juce::Label& lb, const juce
     sl.setNumDecimalPlacesToDisplay (1);
     sl.textFromValueFunction = [] (double v) { return juce::String (v * 10.0, 1); };
     sl.valueFromTextFunction = [] (const juce::String& t) { return t.getDoubleValue() / 10.0; };
-    addAndMakeVisible (sl);
+    content.addAndMakeVisible (sl);
 
     lb.setText (name, juce::dontSendNotification);
     lb.setJustificationType (juce::Justification::centred);
     lb.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
-    addAndMakeVisible (lb);
+    content.addAndMakeVisible (lb);
 }
 
 void TheHorsemanEditor::setupBar (juce::Slider& sl, juce::Label& lb, const juce::String& name, const juce::String& suffix)
@@ -68,20 +82,22 @@ void TheHorsemanEditor::setupBar (juce::Slider& sl, juce::Label& lb, const juce:
     sl.setSliderStyle (juce::Slider::LinearHorizontal);
     sl.setTextBoxStyle (juce::Slider::TextBoxRight, false, 70, 18);
     sl.setTextValueSuffix (suffix);
-    addAndMakeVisible (sl);
+    content.addAndMakeVisible (sl);
 
     lb.setText (name, juce::dontSendNotification);
     lb.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
-    addAndMakeVisible (lb);
+    content.addAndMakeVisible (lb);
 }
 
 void TheHorsemanEditor::paint (juce::Graphics& g)
 {
+    g.addTransform (juce::AffineTransform::scale ((float) getWidth() / (float) baseW));
+
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1f1e16), 0.0f, 0.0f,
-                                             juce::Colour (0xff0e0d09), 0.0f, (float) getHeight(), false));
+                                             juce::Colour (0xff0e0d09), 0.0f, (float) baseH, false));
     g.fillAll();
 
-    auto header = getLocalBounds().reduced (20).removeFromTop (44);
+    auto header = juce::Rectangle<int> (0, 0, baseW, baseH).reduced (20).removeFromTop (44);
     g.setColour (accent);
     g.setFont (juce::FontOptions (28.0f, juce::Font::bold));
     g.drawText ("THE HORSEMAN", header.removeFromLeft (280), juce::Justification::centredLeft);
@@ -94,7 +110,15 @@ void TheHorsemanEditor::paint (juce::Graphics& g)
 
 void TheHorsemanEditor::resized()
 {
-    auto area = getLocalBounds().reduced (20);
+    const float s = (float) getWidth() / (float) baseW;
+    content.setTransform (juce::AffineTransform::scale (s));
+    content.setBounds (0, 0, baseW, baseH);
+    layout();
+}
+
+void TheHorsemanEditor::layout()
+{
+    auto area = juce::Rectangle<int> (0, 0, baseW, baseH).reduced (20);
     auto header = area.removeFromTop (44);
     presetBox.setBounds (header.removeFromRight (170).withSizeKeepingCentre (170, 28));
     area.removeFromTop (8);
@@ -104,8 +128,8 @@ void TheHorsemanEditor::resized()
     active.setBounds (inner.removeFromTop (28).removeFromLeft (80));
 
     const int w = inner.getWidth() / 3;
-    juce::Slider* sl[] { &gain, &volume, &treble };
-    juce::Label*  lb[] { &gainL, &volumeL, &trebleL };
+    juce::Slider* sl[] { &gain, &treble, &volume };
+    juce::Label*  lb[] { &gainL, &trebleL, &volumeL };
     for (int k = 0; k < 3; ++k)
     {
         auto cell = inner.removeFromLeft (w);

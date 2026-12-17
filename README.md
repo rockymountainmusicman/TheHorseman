@@ -37,6 +37,12 @@ Factory presets are in the menu at the top right of the window. They are startin
 
 Supported layouts: mono in/mono out, stereo in/stereo out (each side processed independently with the same settings), and mono in/stereo out.
 
+## Installer and window size
+
+The GitHub Actions run also builds a Windows installer (`TheHorseman-Setup.exe`, in the `TheHorseman-installer` artifact). It installs the VST3 into `C:\Program Files\Common Files\VST3` and can optionally add the standalone app. The installer is unsigned, so Windows SmartScreen may warn when you run it.
+
+The plugin window is resizable (drag the bottom-right corner) and keeps its proportions.
+
 ## Status
 
 First draft. The DSP tests pass, but the plugin target has not been compiled in this environment, and the sound has not been compared with the hardware. See `docs/circuit-notes.md` for the assumptions to check.

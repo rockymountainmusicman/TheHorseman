@@ -23,6 +23,10 @@ private:
 
     TheHorsemanProcessor& processor;
 
+    juce::Component content;   // all controls live here and are scaled to the window size
+    static constexpr int baseW = 480, baseH = 480;
+    void layout();
+
     juce::Rectangle<int> panel;
     juce::ToggleButton active { "On" };
     juce::Slider gain, volume, treble, cleanFade, clipFreq, inTrim, outTrim;
