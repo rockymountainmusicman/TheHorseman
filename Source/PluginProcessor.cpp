@@ -4,7 +4,7 @@
 using APF = juce::AudioParameterFloat;
 using APB = juce::AudioParameterBool;
 
-juce::AudioProcessorValueTreeState::ParameterLayout GoldDriveProcessor::createLayout()
+juce::AudioProcessorValueTreeState::ParameterLayout TheHorsemanProcessor::createLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
@@ -15,6 +15,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout GoldDriveProcessor::createLa
                                        juce::NormalisableRange<float> (0.f, 1.f), 0.7f));
     layout.add (std::make_unique<APF> (juce::ParameterID { "treble", 1 }, "Treble",
                                        juce::NormalisableRange<float> (0.f, 1.f), 0.5f));
+    layout.add (std::make_unique<APF> (juce::ParameterID { "cleanfade", 1 }, "Clean Fade",
+                                       juce::NormalisableRange<float> (0.f, 1.f), 0.7f));
+    juce::NormalisableRange<float> clipRange (600.f, 6000.f, 1.f);
+    clipRange.setSkewForCentre (1500.f);
+    layout.add (std::make_unique<APF> (juce::ParameterID { "clipfreq", 1 }, "Clip Filter", clipRange, 1500.f));
     layout.add (std::make_unique<APF> (juce::ParameterID { "intrim", 1 }, "Input Trim",
                                        juce::NormalisableRange<float> (-12.f, 24.f, 0.1f), 0.f));
     layout.add (std::make_unique<APF> (juce::ParameterID { "outtrim", 1 }, "Output Trim",
@@ -22,7 +27,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout GoldDriveProcessor::createLa
     return layout;
 }
 
-GoldDriveProcessor::GoldDriveProcessor()
+TheHorsemanProcessor::TheHorsemanProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
@@ -30,7 +35,7 @@ GoldDriveProcessor::GoldDriveProcessor()
 {
 }
 
-bool GoldDriveProcessor::isBusesLayoutSupported (const BusesLayout& l) const
+bool TheHorsemanProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 {
     const auto in = l.getMainInputChannelSet(), out = l.getMainOutputChannelSet();
     const auto mono = juce::AudioChannelSet::mono(), stereo = juce::AudioChannelSet::stereo();
@@ -39,7 +44,7 @@ bool GoldDriveProcessor::isBusesLayoutSupported (const BusesLayout& l) const
     return in == out || (in == mono && out == stereo);
 }
 
-gold::ChannelParams GoldDriveProcessor::readParams() const
+gold::ChannelParams TheHorsemanProcessor::readParams() const
 {
     auto get = [this] (const char* id) { return (double) apvts.getRawParameterValue (id)->load(); };
     gold::ChannelParams p;
@@ -47,12 +52,14 @@ gold::ChannelParams GoldDriveProcessor::readParams() const
     p.gain   = get ("gain");
     p.volume  = get ("volume");
     p.treble   = get ("treble");
+    p.cleanFade = get ("cleanfade");
+    p.clipFreq  = get ("clipfreq");
     p.inGain  = juce::Decibels::decibelsToGain (get ("intrim"));
     p.outGain = juce::Decibels::decibelsToGain (get ("outtrim"));
     return p;
 }
 
-void GoldDriveProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+void TheHorsemanProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     oversampling = std::make_unique<juce::dsp::Oversampling<float>> (
         2, oversampleFactorLog2,
@@ -68,7 +75,7 @@ void GoldDriveProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     }
 }
 
-void GoldDriveProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void TheHorsemanProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
     const int numCh = juce::jmin (buffer.getNumChannels(), 2);
@@ -99,19 +106,60 @@ void GoldDriveProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     oversampling->processSamplesDown (in);
 }
 
-juce::AudioProcessorEditor* GoldDriveProcessor::createEditor() { return new GoldDriveEditor (*this); }
+namespace
+{
+    struct Preset { juce::String name; std::vector<std::pair<juce::String, float>> values; };
 
-void GoldDriveProcessor::getStateInformation (juce::MemoryBlock& dest)
+    Preset makeHorse (const char* name, float gain, float level, float treble, float cleanFade, float clipFreq)
+    {
+        return { name, { { "gain", gain }, { "volume", level }, { "treble", treble },
+                         { "cleanfade", cleanFade }, { "clipfreq", clipFreq } } };
+    }
+
+    const std::vector<Preset>& presetTable()
+    {
+        static const std::vector<Preset> t {
+            makeHorse ("Default",           0.40f, 0.70f, 0.50f, 0.70f, 1500.0f),
+            makeHorse ("Transparent Boost", 0.20f, 0.70f, 0.55f, 0.70f, 2500.0f),
+            makeHorse ("Light Crunch",      0.40f, 0.65f, 0.50f, 0.70f, 1500.0f),
+            makeHorse ("Pushed Amp",        0.35f, 0.80f, 0.60f, 0.50f, 2000.0f),
+            makeHorse ("Saturated Lead",    0.85f, 0.55f, 0.50f, 0.50f, 1200.0f),
+            makeHorse ("Dark and Thick",    0.60f, 0.60f, 0.30f, 0.80f,  800.0f),
+        };
+        return t;
+    }
+}
+
+int TheHorsemanProcessor::getNumPresets() const { return (int) presetTable().size(); }
+
+juce::String TheHorsemanProcessor::getPresetName (int index) const
+{
+    const auto& t = presetTable();
+    return juce::isPositiveAndBelow (index, (int) t.size()) ? t[(size_t) index].name : juce::String();
+}
+
+void TheHorsemanProcessor::applyPreset (int index)
+{
+    const auto& t = presetTable();
+    if (! juce::isPositiveAndBelow (index, (int) t.size())) return;
+    for (const auto& kv : t[(size_t) index].values)
+        if (auto* p = apvts.getParameter (kv.first))
+            p->setValueNotifyingHost (p->convertTo0to1 (kv.second));
+}
+
+juce::AudioProcessorEditor* TheHorsemanProcessor::createEditor() { return new TheHorsemanEditor (*this); }
+
+void TheHorsemanProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     if (auto xml = apvts.copyState().createXml())
         copyXmlToBinary (*xml, dest);
 }
 
-void GoldDriveProcessor::setStateInformation (const void* data, int size)
+void TheHorsemanProcessor::setStateInformation (const void* data, int size)
 {
     if (auto xml = getXmlFromBinary (data, size))
         if (xml->hasTagName (apvts.state.getType()))
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
 }
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new GoldDriveProcessor(); }
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new TheHorsemanProcessor(); }

@@ -1,4 +1,4 @@
-// JUCE-free sanity checks for the Gold Drive circuit model.
+// JUCE-free sanity checks for The Horseman circuit model.
 #include "GoldCircuit.h"
 #include <cstdio>
 #include <vector>

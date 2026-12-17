@@ -1,4 +1,4 @@
-# Gold Drive
+# The Horseman
 
 A VST3 (and standalone) plugin modelling a classic clean-blend overdrive: a frequency-dependent gain stage, germanium diode clipping, and a summing amp that mixes the clipped signal with a clean path, followed by a treble shelf.
 
@@ -12,7 +12,7 @@ cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-The VST3 lands in `build/GoldDrive_artefacts/Release/VST3/`. The GitHub Actions workflow builds for Windows, macOS and Linux and uploads the plugin as an artifact.
+The VST3 lands in `build/TheHorseman_artefacts/Release/VST3/`. The GitHub Actions workflow builds for Windows, macOS and Linux and uploads the plugin as an artifact.
 
 ## Layout
 
@@ -27,6 +27,13 @@ docs/circuit-notes.md      schematic-to-DSP mapping and assumptions
 ## Parameters
 
 On, Gain, Treble, Level, Input Trim (-12 to +24 dB, default 0) and Output Trim (-12 to +12 dB).
+
+Two extra voicing controls let you dial in the parts of the circuit that were hard to read from the schematic:
+
+- **Clean Fade** (0 to 10): how much the clean path fades as Gain rises. 0 keeps the clean level constant; the default is 7.
+- **Clip Filter** (600 to 6000 Hz): low-pass on the clipped path. Lower is darker, higher is brighter; the default is 1500 Hz.
+
+Factory presets are in the menu at the top right of the window. They are starting points and do not change the Input or Output Trim.
 
 Supported layouts: mono in/mono out, stereo in/stereo out (each side processed independently with the same settings), and mono in/stereo out.
 

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(GoldDrive VERSION 0.1.0 LANGUAGES C CXX)
+project(TheHorseman VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,31 +14,31 @@ FetchContent_Declare(
     GIT_SHALLOW ON)
 FetchContent_MakeAvailable(JUCE)
 
-juce_add_plugin(GoldDrive
-    COMPANY_NAME "GoldDrive Audio"
-    PLUGIN_MANUFACTURER_CODE Gldd
-    PLUGIN_CODE Gdrv
+juce_add_plugin(TheHorseman
+    COMPANY_NAME "TheHorseman Audio"
+    PLUGIN_MANUFACTURER_CODE Hrsm
+    PLUGIN_CODE Hors
     FORMATS VST3 Standalone
-    PRODUCT_NAME "Gold Drive"
+    PRODUCT_NAME "The Horseman"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
     VST3_CATEGORIES Fx Distortion)
 
-target_sources(GoldDrive PRIVATE
+target_sources(TheHorseman PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginProcessor.h
     Source/PluginEditor.cpp
     Source/PluginEditor.h
     Source/dsp/GoldCircuit.h)
 
-target_compile_definitions(GoldDrive PUBLIC
+target_compile_definitions(TheHorseman PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
-target_link_libraries(GoldDrive
+target_link_libraries(TheHorseman
     PRIVATE
         juce::juce_audio_utils
         juce::juce_dsp

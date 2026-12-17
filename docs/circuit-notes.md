@@ -21,8 +21,8 @@ The bypass switching network on the schematic is modelled only as an on/off cros
 
 This model was derived from reading a schematic image. Please check these against the original:
 
-1. **Clean path level.** I assumed the clean path gets quieter as GAIN rises (`8 x (1 - 0.7 x gain)`). The actual wiring of RV-GAIN_B decides this, and it may be the other way round.
-2. **Clipped path filter.** I used a single 1.5 kHz low-pass on the clipped path. The real circuit shapes this through R16, C11, R15 and the summing feedback network (R20 with C13), which I have not solved in full.
+1. **Clean path level.** The **Clean Fade** knob exposes this. I assumed the clean path gets quieter as GAIN rises (`8 x (1 - 0.7 x gain)`). The actual wiring of RV-GAIN_B decides this, and it may be the other way round.
+2. **Clipped path filter.** The **Clip Filter** knob exposes this. I used a single 1.5 kHz low-pass on the clipped path. The real circuit shapes this through R16, C11, R15 and the summing feedback network (R20 with C13), which I have not solved in full.
 3. **Treble shelf.** Modelled as a symmetric +-14 dB shelf with a 2 kHz corner, not the exact RV2 network.
 4. **Diodes.** Germanium parameters (Is = 200 nA, n = 1.3) are typical values, not measured from a 1N34A.
 5. **Gain pot direction.** The gain pot is treated as reverse-wired (knob up means less resistance in the ground leg), which is what produces maximum gain at the top.

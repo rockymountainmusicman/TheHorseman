@@ -146,6 +146,8 @@ private:
 struct ChannelParams
 {
     double gain = 0.4, treble = 0.5, volume = 0.7;   // 0..1
+    double cleanFade = 0.7;                          // 0 = clean level constant, 1 = clean fades out at full gain
+    double clipFreq = 1500.0;                        // Hz, low-pass on the clipped path
     double inGain = 1.0, outGain = 1.0;              // linear, applied to FS audio
     bool   active = true;
 };
@@ -185,6 +187,8 @@ public:
         current.volume  += (target.volume  - current.volume)  * s;
         current.inGain  += (target.inGain  - current.inGain)  * s;
         current.outGain += (target.outGain - current.outGain) * s;
+        current.cleanFade += (target.cleanFade - current.cleanFade) * s;
+        current.clipFreq  += (target.clipFreq  - current.clipFreq)  * s;
         bypassMix       += ((target.active ? 1.0 : 0.0) - bypassMix) * s;
         refresh();
     }
@@ -218,7 +222,8 @@ private:
     {
         stage.c  = gainStageCoeffs (current.gain, fs);
         treble.c = trebleCoeffs (current.treble, fs);
-        cleanGain = 8.0 * (1.0 - 0.7 * current.gain);   // clean path fades as gain rises
+        clipLP.c = lowpass1 (current.clipFreq, fs);
+        cleanGain = 8.0 * (1.0 - current.cleanFade * current.gain);   // clean path fades as gain rises
     }
 
     double fs = 48000.0;

@@ -4,11 +4,11 @@
 #include <juce_dsp/juce_dsp.h>
 #include "dsp/GoldCircuit.h"
 
-class GoldDriveProcessor : public juce::AudioProcessor
+class TheHorsemanProcessor : public juce::AudioProcessor
 {
 public:
-    GoldDriveProcessor();
-    ~GoldDriveProcessor() override = default;
+    TheHorsemanProcessor();
+    ~TheHorsemanProcessor() override = default;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -18,7 +18,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "Gold Drive"; }
+    const juce::String getName() const override { return "The Horseman"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
@@ -34,6 +34,11 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
+    // factory presets (applied by the editor; they do not touch the trims)
+    int getNumPresets() const;
+    juce::String getPresetName (int index) const;
+    void applyPreset (int index);
+
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
 private:
@@ -45,5 +50,5 @@ private:
     std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
     gold::GoldChannel channels[2];
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GoldDriveProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TheHorsemanProcessor)
 };

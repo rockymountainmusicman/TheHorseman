@@ -31,5 +31,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GoldDrive-${{ matrix.os }}
-          path: build/GoldDrive_artefacts/Release/VST3
+          name: TheHorseman-${{ matrix.os }}
+          path: build/TheHorseman_artefacts/Release/VST3
