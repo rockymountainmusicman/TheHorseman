@@ -1,0 +1,35 @@
+# Gold Drive
+
+A VST3 (and standalone) plugin modelling a classic clean-blend overdrive: a frequency-dependent gain stage, germanium diode clipping, and a summing amp that mixes the clipped signal with a clean path, followed by a treble shelf.
+
+## Build
+
+Requires CMake 3.22+ and a C++17 compiler. JUCE 8 is fetched automatically.
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+```
+
+The VST3 lands in `build/GoldDrive_artefacts/Release/VST3/`. The GitHub Actions workflow builds for Windows, macOS and Linux and uploads the plugin as an artifact.
+
+## Layout
+
+```
+Source/dsp/GoldCircuit.h   JUCE-free circuit model (filters, gain stage, diode solver)
+Source/PluginProcessor.*   parameters, 4x oversampling, mono/stereo handling
+Source/PluginEditor.*      simple GUI
+tests/DspTest.cpp          standalone DSP tests
+docs/circuit-notes.md      schematic-to-DSP mapping and assumptions
+```
+
+## Parameters
+
+On, Gain, Treble, Level, Input Trim (-12 to +24 dB, default 0) and Output Trim (-12 to +12 dB).
+
+Supported layouts: mono in/mono out, stereo in/stereo out (each side processed independently with the same settings), and mono in/stereo out.
+
+## Status
+
+First draft. The DSP tests pass, but the plugin target has not been compiled in this environment, and the sound has not been compared with the hardware. See `docs/circuit-notes.md` for the assumptions to check.
