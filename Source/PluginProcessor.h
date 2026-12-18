@@ -48,6 +48,7 @@ private:
     gold::ChannelParams readParams() const;
 
     std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
+    int maxBlock = 512;   // largest chunk handed to the oversampler (hosts may send bigger blocks)
     gold::GoldChannel channels[2];
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TheHorsemanProcessor)
