@@ -18,8 +18,11 @@ juce_add_plugin(TheHorseman
     COMPANY_NAME "TheHorseman Audio"
     PLUGIN_MANUFACTURER_CODE Hrsm
     PLUGIN_CODE Hors
-    FORMATS VST3 Standalone
+    FORMATS VST3 Standalone AU
     PRODUCT_NAME "The Horseman"
+    BUNDLE_ID com.ufxaudio.thehorseman
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "The Horseman needs your audio input to process it."
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
