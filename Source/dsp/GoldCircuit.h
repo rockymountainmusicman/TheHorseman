@@ -10,11 +10,13 @@
 //                  +-> gain stage (frequency-dependent gain)    sum -> treble shelf
 //                        -> germanium diode clipper -> LPF ----^        -> level
 //
-//  Everything is double precision in "volts" (1.0 = 1 V). Run it oversampled.
+//  Everything is double precision in "volts" (1.0 = 1 V). Runs at the host rate: the rails and the diode clipper
+//  are alias-suppressed with second-order ADAA (Adaa.h) instead of oversampling.
 // ---------------------------------------------------------------------------
 
 #include <algorithm>
 #include <cmath>
+#include "Adaa.h"
 
 namespace gold
 {
@@ -142,6 +144,19 @@ private:
     double v = 0.0;
 };
 
+// The clipper's curve as an ADAA table (the same circuit equation, solved once for every input voltage), shared by all
+// channels.
+inline const ufx::adaa::TableCurve& clipperTable()
+{
+    static const ufx::adaa::TableCurve t = []
+    {
+        ufx::adaa::DiodePairSolver d;
+        d.R = parts::R13; d.Is = parts::diodeIs; d.vf = d.vr = parts::diodeN * parts::thermalV;
+        ufx::adaa::TableCurve c; c.build (d, 64.0, 0.05, 2048); return c;
+    }();
+    return t;
+}
+
 // ------------------------------- the effect --------------------------------
 struct ChannelParams
 {
@@ -164,6 +179,7 @@ public:
         c9HP.c    = highpass1 (3.3, fs);       // C9 1u into ~48k
         clipLP.c  = lowpass1 (1500.0, fs);     // R16 47k with C11 2n2
         outHP.c   = highpass1 (3.4, fs);       // C15 4u7 into the level pot
+        clip.prepare (fs, 2000.0, std::abs (clipperTable().f (parts::railVolts)));
         reset();
         current = target;
         bypassMix = target.active ? 1.0 : 0.0;
@@ -174,11 +190,12 @@ public:
     {
         inHP.reset(); cleanHP.reset(); c3HP.reset(); c9HP.reset();
         clipLP.reset(); outHP.reset(); stage.reset(); treble.reset(); clipper.reset();
+        clip.reset(); rail2.reset(); cleanMatch[0].reset(); cleanMatch[1].reset();
     }
 
     void setTarget (const ChannelParams& p) { target = p; }
 
-    // call every ~64 oversampled samples
+    // call every ~16 samples
     void updateCoefficients()
     {
         const double s = 0.2;
@@ -205,12 +222,15 @@ public:
 
         // gain path
         double g = stage.process (c3HP.process (buf));
-        g = railVolts * std::tanh (g / railVolts);
-        g = clipper.process (c9HP.process (g));
+        // railVolts tanh (g / railVolts), C9's 3 Hz coupling (run first), then the diode clipper: alias-suppressed as a pair
+        // with the band split (ADAA on the band below 2 kHz, their describing-function gain above)
+        g = clip.process (c9HP.process (g));
         g = clipLP.process (g) * clippedGain;
 
-        // summing amp -> treble -> level
-        double sum = railVolts * std::tanh ((g + clean) / railVolts);
+        // summing amp -> treble -> level. The clean side goes through the same linear response as the two ADAA
+        // stages on the gain side, so the blend stays in phase.
+        const double cleanAligned = cleanMatch[1].process (cleanMatch[0].process (clean));
+        double sum = rail2.process (g + cleanAligned);   // railVolts tanh (sum / railVolts), alias-suppressed
         sum = treble.process (sum);
         double w = outHP.process (sum) * current.volume * current.volume * 0.3 * current.outGain;
 
@@ -230,7 +250,10 @@ private:
     ChannelParams target, current;
     double bypassMix = 1.0, cleanGain = 5.0;
     Biquad inHP, cleanHP, c3HP, c9HP, clipLP, outHP, stage, treble;
-    DiodeClipper clipper;
+    DiodeClipper clipper;                            // the plain clipper (kept for the tests and the editor)
+    ufx::adaa::SplitShaper<ufx::adaa::SoftLimit, ufx::adaa::TableRef> clip { { parts::railVolts }, { &clipperTable() } };
+    ufx::adaa::Shaper<ufx::adaa::SoftLimit> rail2 { { parts::railVolts } };
+    ufx::adaa::LinearMatch cleanMatch[2];
 };
 
 } // namespace gold
