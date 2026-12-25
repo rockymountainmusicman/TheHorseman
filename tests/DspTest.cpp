@@ -43,16 +43,18 @@ int main()
 {
     const double fs = 192000.0;
 
-    // 1. Gain stage: modest gain at minimum (DC 1 + 422/102 = 5x, more in the mids); max gain is much larger
+    // 1. Gain stage: 1 + 422k / 117k = 4.6x at minimum; at maximum 25.8x at DC, more in the mids, rolling off above
     {
         const auto lo = gold::gainStageCoeffs (0.0, fs);
         const auto hi = gold::gainStageCoeffs (1.0, fs);
-        const double gLo = gold::biquadMagnitude (lo, 50.0, fs);
-        const double gHi = gold::biquadMagnitude (hi, 400.0, fs);
-        std::printf ("gain stage: min=%.2f (50 Hz)  max=%.1f (400 Hz)\n", gLo, gHi);
-        CHECK (gLo > 3.0 && gLo < 20.0, "min gain between 3x and 20x (DC ~5x plus mid-band lift)");
-        CHECK (gHi > 50.0, "max gain above 50x (34 dB)");
-        CHECK (gold::biquadMagnitude (hi, 10000.0, fs) < gHi / 5.0, "gain stage rolls off at high frequencies");
+        const double gLo = gold::biquadMagnitude (lo, 1.0, fs), gMid = gold::biquadMagnitude (lo, 400.0, fs);
+        const double gHi = gold::biquadMagnitude (hi, 1.0, fs), gPeak = gold::biquadMagnitude (hi, 1000.0, fs);
+        std::printf ("gain stage: min=%.2f (400 Hz %.2f)  max=%.1f (1 kHz %.1f)\n", gLo, gMid, gHi, gPeak);
+        CHECK (std::abs (gLo - 4.61) < 0.05, "min gain 4.6x at DC");
+        CHECK (gMid < 6.0, "min gain stays low in the mids");
+        CHECK (std::abs (gHi - 25.8) < 0.3, "max gain 25.8x at DC");
+        CHECK (gPeak > 50.0, "max gain above 50x (34 dB) in the mids");
+        CHECK (gold::biquadMagnitude (hi, 10000.0, fs) < gPeak / 2.0, "gain stage rolls off at high frequencies");
     }
 
     // 2. Germanium clipper: soft knee ~0.3 V, bounded, monotonic
@@ -73,15 +75,42 @@ int main()
         CHECK (y > 0.15 && y < 0.45, "germanium forward drop 0.15..0.45 V");
     }
 
-    // 3. Treble shelf: flat at noon, +-14 dB at the extremes
+    // 3. Treble shelf: -8 dB to +17 dB, +3 dB halfway, unity at low frequencies
     {
-        const auto flat = gold::trebleCoeffs (0.5, fs);
-        const auto up   = gold::trebleCoeffs (1.0, fs);
-        const auto down = gold::trebleCoeffs (0.0, fs);
-        CHECK (std::abs (gold::biquadMagnitude (flat, 5000, fs) - 1.0) < 0.01, "treble flat at noon");
-        CHECK (gold::biquadMagnitude (up, 10000, fs) > 3.0, "treble boost > 3x at 10 kHz");
-        CHECK (gold::biquadMagnitude (down, 10000, fs) < 0.33, "treble cut < 0.33x at 10 kHz");
-        CHECK (std::abs (gold::biquadMagnitude (up, 20, fs) - 1.0) < 0.03, "treble unity at low frequencies");
+        auto dB = [fs] (double knob, double f) { return 20.0 * std::log10 (gold::biquadMagnitude (gold::trebleCoeffs (knob, fs), f, fs)); };
+        CHECK (std::abs (dB (0.0, 20000) + 7.8) < 0.5, "treble cut about -8 dB");
+        CHECK (std::abs (dB (0.5, 20000) - 3.0) < 0.5, "treble halfway about +3 dB");
+        CHECK (std::abs (dB (1.0, 20000) - 17.2) < 0.5, "treble boost about +17 dB");
+        CHECK (std::abs (dB (1.0, 20)) < 0.1, "treble unity at low frequencies");
+    }
+
+    // 3b. The whole circuit, small signal, against a separate nodal solution of the published schematic (the diodes at
+    // rest included). dB from input volts to the summed output, before the level control.
+    {
+        struct Point { double gain, treble, dB[5]; };       // 100 Hz, 400 Hz, 1 kHz, 3 kHz, 8 kHz
+        const double hz[] { 100, 400, 1000, 3000, 8000 };
+        const Point points[] { { 0, 0.5, { 14.36, 14.13, 14.46, 14.59, 10.66 } },
+                               { 0.2, 0, { 16.87, 20.04, 17.78, 7.66, -2.35 } },
+                               { 0.5, 0.5, { 19.35, 25.70, 27.25, 19.63, 7.97 } },
+                               { 1, 1, { 30.19, 45.83, 54.87, 51.62, 38.68 } } };
+        for (const auto& pt : points)
+        {
+            gold::ChannelParams p; p.gain = pt.gain; p.treble = pt.treble; p.volume = 1.0;
+            for (int k = 0; k < 5; ++k)
+            {
+                const double a = 1.0e-6, y = tone (run (p, hz[k], a, fs), hz[k], fs) / (a * gold::parts::inputVolts * 0.3);
+                const double err = 20.0 * std::log10 (y) - pt.dB[k];
+                if (std::abs (err) > 0.4) std::printf ("gain %.1f treble %.1f %.0f Hz: off by %.2f dB\n", pt.gain, pt.treble, hz[k], err);
+                CHECK (std::abs (err) < 0.4, "matches the schematic");
+            }
+        }
+    }
+
+    // 3c. At zero gain nothing reaches the diodes, so even a loud note stays clean; and it is close to flat
+    {
+        gold::ChannelParams p; p.gain = 0.0; p.volume = 0.5;
+        const auto y = run (p, 200.0, 0.5, fs);
+        CHECK (tone (y, 600.0, fs) < 0.002 * tone (y, 200.0, fs), "gain at zero is clean");
     }
 
     // 4. Whole channel

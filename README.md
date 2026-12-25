@@ -18,7 +18,7 @@ The VST3 lands in `build/TheHorseman_artefacts/Release/VST3/`. The GitHub Action
 
 ```
 Source/dsp/GoldCircuit.h   JUCE-free circuit model (filters, gain stage, diode solver)
-Source/PluginProcessor.*   parameters, 4x oversampling, mono/stereo handling
+Source/PluginProcessor.*   parameters, presets, mono/stereo handling
 Source/PluginEditor.*      simple GUI
 tests/DspTest.cpp          standalone DSP tests
 docs/circuit-notes.md      schematic-to-DSP mapping and assumptions
@@ -28,10 +28,10 @@ docs/circuit-notes.md      schematic-to-DSP mapping and assumptions
 
 On, Gain, Treble, Level, Input Trim (-12 to +24 dB, default 0) and Output Trim (-12 to +12 dB).
 
-Two extra voicing controls let you dial in the parts of the circuit that were hard to read from the schematic:
+Two extra voicing controls go beyond the original circuit:
 
-- **Clean Fade** (0 to 10): how much the clean path fades as Gain rises. 0 keeps the clean level constant; the default is 7.
-- **Clip Filter** (600 to 6000 Hz): low-pass on the clipped path. Lower is darker, higher is brighter; the default is 1500 Hz.
+- **Clean Fade** (0 to 10): how much the clean path fades as Gain rises. 7 is the circuit as built; lower keeps more clean at high gain.
+- **Clip Filter** (600 to 6000 Hz): brightness of the clipped path. Lower is darker, higher is brighter; 1500 Hz is the circuit as built.
 
 Factory presets are in the menu at the top right of the window. They are starting points and do not change the Input or Output Trim.
 
@@ -45,7 +45,7 @@ The plugin window is resizable (drag the bottom-right corner) and keeps its prop
 
 ## Status
 
-First draft. The DSP tests pass, but the plugin target has not been compiled in this environment, and the sound has not been compared with the hardware. See `docs/circuit-notes.md` for the assumptions to check.
+The circuit model matches the published component values to within 0.4 dB (small signal), and that is part of the DSP tests. See `docs/circuit-notes.md` for how it was checked and what is still an assumption.
 
 ## Installing (Windows, Mac and Linux)
 
