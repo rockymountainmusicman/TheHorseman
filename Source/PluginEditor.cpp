@@ -1,5 +1,5 @@
 #include "PluginEditor.h"
-#include "BinaryData.h"
+#include "HorsemanArt.h"
 
 namespace
 {
@@ -17,8 +17,8 @@ namespace
 // ------------------------------------------------------------------ look
 UnicornLook::UnicornLook()
     : print::Look ({ ink, cream, ink, juce::Colour (0xffe8783c) },
-                   juce::Typeface::createSystemTypefaceFor (BinaryData::LimelightRegular_ttf, BinaryData::LimelightRegular_ttfSize),
-                   juce::Typeface::createSystemTypefaceFor (BinaryData::BarlowCondensedSemiBold_ttf, BinaryData::BarlowCondensedSemiBold_ttfSize))
+                   juce::Typeface::createSystemTypefaceFor (HorsemanArt::LimelightRegular_ttf, HorsemanArt::LimelightRegular_ttfSize),
+                   juce::Typeface::createSystemTypefaceFor (HorsemanArt::BarlowCondensedSemiBold_ttf, HorsemanArt::BarlowCondensedSemiBold_ttfSize))
 {
     markOn = ink;
     markOff = ink.withAlpha (0.32f);
@@ -111,7 +111,7 @@ void ClippedWave::paint (juce::Graphics& g)
 // ------------------------------------------------------------------ editor
 TheHorsemanEditor::TheHorsemanEditor (TheHorsemanProcessor& p)
     : AudioProcessorEditor (&p), processor (p),
-      panel (juce::ImageCache::getFromMemory (BinaryData::panel_jpg, BinaryData::panel_jpgSize))
+      panel (juce::ImageCache::getFromMemory (HorsemanArt::panel_jpg, HorsemanArt::panel_jpgSize))
 {
     setLookAndFeel (&look);
     setOpaque (true);
@@ -168,7 +168,9 @@ TheHorsemanEditor::~TheHorsemanEditor()
 // window shows the new name.
 void TheHorsemanEditor::parentHierarchyChanged()
 {
-    if (processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
+    // only in this plugin's own app: The Workshop has this editor in its window too
+    auto* app = juce::JUCEApplicationBase::getInstance();
+    if (app != nullptr && app->getApplicationName() == "The Horseman")
         if (auto* window = findParentComponentOfClass<juce::DocumentWindow>())
             window->setName ("The Unicorn");
 }

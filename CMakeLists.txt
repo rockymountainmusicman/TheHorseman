@@ -32,7 +32,7 @@ juce_add_plugin(TheHorseman
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/icons/icon-small.png")
 
 # the panel picture and the lettering
-juce_add_binary_data(PanelArt SOURCES
+juce_add_binary_data(HorsemanArt NAMESPACE HorsemanArt HEADER_NAME HorsemanArt.h SOURCES
     art/panel.jpg
     art/Limelight-Regular.ttf
     art/BarlowCondensed-SemiBold.ttf)
@@ -65,7 +65,7 @@ endif()
 
 target_link_libraries(TheHorseman
     PRIVATE
-        PanelArt
+        HorsemanArt
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC
@@ -86,4 +86,4 @@ set_target_properties(FaceShot PROPERTIES EXCLUDE_FROM_ALL TRUE)
 target_sources(FaceShot PRIVATE tests/FaceShot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
 target_include_directories(FaceShot PRIVATE Source)
 target_compile_definitions(FaceShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
-target_link_libraries(FaceShot PRIVATE PanelArt juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
+target_link_libraries(FaceShot PRIVATE HorsemanArt juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
