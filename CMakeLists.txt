@@ -15,7 +15,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(JUCE)
 
 juce_add_plugin(TheHorseman
-    COMPANY_NAME "TheHorseman Audio"
+    COMPANY_NAME "Umberfield Audio"
     PLUGIN_MANUFACTURER_CODE Hrsm
     PLUGIN_CODE Hors
     FORMATS VST3 Standalone AU
