@@ -1,11 +1,12 @@
-; The Horseman by Umberfield Audio: the Windows installer (Inno Setup 6), made by .github/workflows/build.yml. All Umberfield Audio installers work alike:
+; The Unicorn (called The Horseman until December 2026; its file names stay) by Umberfield Audio: the Windows installer (Inno Setup 6), made by .github/workflows/build.yml. All Umberfield Audio installers work alike:
 ;   VST3 plugin   C:\Program Files\Common Files\VST3\Umberfield Audio
 ;   app           C:\Program Files\Umberfield Audio\The Horseman, with a Desktop shortcut you can untick
 ; Versions from before the Umberfield Audio folder are removed first, so no plugin is there twice. Presets and settings are kept.
 #ifndef MyVersion
   #define MyVersion "0.1.0"
 #endif
-#define MyApp "The Horseman"
+#define MyApp "The Unicorn"
+#define MyOldApp "The Horseman"
 #define MyVst3 "The Horseman.vst3"
 #define MyExe "The Horseman.exe"
 
@@ -46,11 +47,14 @@ Name: "desktopicon"; Description: "Put a {#MyApp} shortcut on the Desktop"; Grou
 [InstallDelete]
 ; copies from when the maker was called uFx Audio
 Type: filesandordirs; Name: "{commoncf64}\VST3\uFx Audio\{#MyVst3}"
-Type: files; Name: "{commonprograms}\uFx Audio\{#MyApp}.lnk"
+Type: files; Name: "{commonprograms}\uFx Audio\{#MyOldApp}.lnk"
 Type: dirifempty; Name: "{commoncf64}\VST3\uFx Audio"
 Type: dirifempty; Name: "{commonprograms}\uFx Audio"
 Type: filesandordirs; Name: "{commoncf64}\VST3\{#MyVst3}"
-Type: files; Name: "{autoprograms}\{#MyApp}.lnk"
+Type: files; Name: "{autoprograms}\{#MyOldApp}.lnk"
+; shortcuts with the old name: the new ones replace them
+Type: files; Name: "{autoprograms}\Umberfield Audio\{#MyOldApp}.lnk"
+Type: files; Name: "{autodesktop}\{#MyOldApp}.lnk"; Tasks: desktopicon
 
 [Files]
 Source: "dist\VST3\{#MyVst3}\*"; DestDir: "{commoncf64}\VST3\Umberfield Audio\{#MyVst3}"; Flags: recursesubdirs createallsubdirs ignoreversion; Components: vst3

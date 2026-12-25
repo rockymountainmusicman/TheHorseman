@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(TheHorseman VERSION 0.2.0 LANGUAGES C CXX)
+project(TheHorseman VERSION 0.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,10 +19,10 @@ juce_add_plugin(TheHorseman
     PLUGIN_MANUFACTURER_CODE Hrsm
     PLUGIN_CODE Hors
     FORMATS VST3 Standalone AU
-    PRODUCT_NAME "The Horseman"
+    PRODUCT_NAME "The Horseman"        # The Unicorn since December 2026: the file names, the IDs and the name DAWs look it up by stay
     BUNDLE_ID com.ufxaudio.thehorseman
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "The Horseman needs your audio input to process it."
+    MICROPHONE_PERMISSION_TEXT "The Unicorn needs your audio input to process it."
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
@@ -30,6 +30,12 @@ juce_add_plugin(TheHorseman
     VST3_CATEGORIES Fx Distortion
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/icon.png"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/icons/icon-small.png")
+
+# the panel picture and the lettering
+juce_add_binary_data(PanelArt SOURCES
+    art/panel.jpg
+    art/Limelight-Regular.ttf
+    art/BarlowCondensed-SemiBold.ttf)
 
 # JUCE has just made an .ico or .icns from the PNGs. Use the hand-drawn ones instead: they have a simpler drawing for the
 # smallest sizes.
@@ -44,6 +50,7 @@ target_sources(TheHorseman PRIVATE
     Source/PluginProcessor.h
     Source/PluginEditor.cpp
     Source/PluginEditor.h
+    Source/PrintLook.h
     Source/dsp/GoldCircuit.h)
 
 target_compile_definitions(TheHorseman PUBLIC
@@ -58,6 +65,7 @@ endif()
 
 target_link_libraries(TheHorseman
     PRIVATE
+        PanelArt
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC
@@ -70,3 +78,12 @@ enable_testing()
 add_executable(GoldDspTest tests/DspTest.cpp)
 target_include_directories(GoldDspTest PRIVATE Source/dsp)
 add_test(NAME GoldDspTest COMMAND GoldDspTest)
+
+# The face to PNG, and the plugin's state checks:  cmake --build build --target FaceShot, then run it with a file name (on Linux
+# without a screen: xvfb-run)
+juce_add_console_app(FaceShot PRODUCT_NAME "FaceShot")
+set_target_properties(FaceShot PROPERTIES EXCLUDE_FROM_ALL TRUE)
+target_sources(FaceShot PRIVATE tests/FaceShot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
+target_include_directories(FaceShot PRIVATE Source)
+target_compile_definitions(FaceShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(FaceShot PRIVATE PanelArt juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)

@@ -1,4 +1,7 @@
-# The Horseman
+# The Unicorn
+
+Called The Horseman until December 2026. The repository, the file names, the plugin IDs and the presets folder keep the old name, so
+sessions and presets still open. The plugin also still reports "The Horseman" to the DAW, because some DAWs look a saved plugin up by that name.
 
 A VST3 (and standalone) plugin modelling a classic clean-blend overdrive: a frequency-dependent gain stage, germanium diode clipping, and a summing amp that mixes the clipped signal with a clean path, followed by a treble shelf.
 
@@ -19,7 +22,8 @@ The VST3 lands in `build/TheHorseman_artefacts/Release/VST3/`. The GitHub Action
 ```
 Source/dsp/GoldCircuit.h   JUCE-free circuit model (filters, gain stage, diode solver)
 Source/PluginProcessor.*   parameters, presets, mono/stereo handling
-Source/PluginEditor.*      simple GUI
+Source/PluginEditor.*      the face (its look is in PrintLook.h)
+art/                       the panel picture, the scripts that draw it, and the fonts
 tests/DspTest.cpp          standalone DSP tests
 docs/circuit-notes.md      schematic-to-DSP mapping and assumptions
 ```
@@ -33,7 +37,11 @@ Two extra voicing controls go beyond the original circuit:
 - **Clean Fade** (0 to 10): how much the clean path fades as Gain rises. 7 is the circuit as built; lower keeps more clean at high gain.
 - **Clip Filter** (600 to 6000 Hz): brightness of the clipped path. Lower is darker, higher is brighter; 1500 Hz is the circuit as built.
 
-Factory presets are in the menu at the top right of the window. They are starting points and do not change the Input or Output Trim.
+**Clipping diodes**: Germanium (the circuit as built, and the default), Schottky, Silicon, Red LED or Zener, picked separately for the top
+and the bottom of the wave. *Matched* keeps both sides the same. Two different sides clip unevenly, which adds even harmonics. The output
+level is matched to germanium for every choice.
+
+Factory presets are in the menu at the top right of the window. They are starting points and do not change the Input or Output Trim. They set the diodes back to germanium.
 
 Supported layouts: mono in/mono out, stereo in/stereo out (each side processed independently with the same settings), and mono in/stereo out.
 

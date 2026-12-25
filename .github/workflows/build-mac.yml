@@ -36,7 +36,7 @@ jobs:
       - name: Mac installer
         run: |
           version=$(sed -nE 's/^project\(TheHorseman VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
-          bash installer/mac/make-pkg.sh build/TheHorseman_artefacts/Release TheHorseman "The Horseman" "$version"
+          bash installer/mac/make-pkg.sh build/TheHorseman_artefacts/Release TheHorseman "The Unicorn" "$version"
 
       - uses: actions/upload-artifact@v6
         with:
