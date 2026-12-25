@@ -59,6 +59,8 @@ Type: files; Name: "{autodesktop}\{#MyOldApp}.lnk"; Tasks: desktopicon
 [Files]
 Source: "dist\VST3\{#MyVst3}\*"; DestDir: "{commoncf64}\VST3\Umberfield Audio\{#MyVst3}"; Flags: recursesubdirs createallsubdirs ignoreversion; Components: vst3
 Source: "dist\Standalone\{#MyExe}"; DestDir: "{app}"; Flags: ignoreversion; Components: standalone
+; the app keeps its settings under its own name: the ones from the old name come along once
+Source: "{userappdata}\{#MyOldApp}.settings"; DestDir: "{userappdata}"; DestName: "{#MyApp}.settings"; Flags: external skipifsourcedoesntexist onlyifdoesntexist uninsneveruninstall; Components: standalone
 ; one uninstaller for all Umberfield Audio products: the newest version stays, and it goes with the last product
 Source: "installer\uninstaller\windows\Output\Umberfield Uninstaller.exe"; DestDir: "{commonpf64}\Umberfield Audio"; Flags: sharedfile uninsnosharedfileprompt
 

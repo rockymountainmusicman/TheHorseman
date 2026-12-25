@@ -164,17 +164,6 @@ TheHorsemanEditor::~TheHorsemanEditor()
     setLookAndFeel (nullptr);
 }
 
-// The plugin still reports "The Horseman" to the DAW, because some DAWs look a saved plugin up by that name. The app's
-// window shows the new name.
-void TheHorsemanEditor::parentHierarchyChanged()
-{
-    // only in this plugin's own app: The Workshop has this editor in its window too
-    auto* app = juce::JUCEApplicationBase::getInstance();
-    if (app != nullptr && app->getApplicationName() == "The Horseman")
-        if (auto* window = findParentComponentOfClass<juce::DocumentWindow>())
-            window->setName ("The Unicorn");
-}
-
 void TheHorsemanEditor::setupKnob (juce::Slider& sl, juce::Label& lb, const juce::String& name, const juce::String& suffix)
 {
     content.addAndMakeVisible (sl);   // first, so the value box gets the look

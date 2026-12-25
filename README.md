@@ -1,7 +1,7 @@
 # The Unicorn
 
 Called The Horseman until December 2026. The repository, the file names, the plugin IDs and the presets folder keep the old name, so
-sessions and presets still open. The plugin also still reports "The Horseman" to the DAW, because some DAWs look a saved plugin up by that name.
+sessions and presets still open. Since 0.3.1 DAWs list it as The Unicorn. A DAW that looks a saved plugin up by its name, not its ID, needs it loaded again in sessions saved with "The Horseman".
 
 A VST3 (and standalone) plugin modelling a classic clean-blend overdrive: a frequency-dependent gain stage, germanium diode clipping, and a summing amp that mixes the clipped signal with a clean path, followed by a treble shelf.
 

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(TheHorseman VERSION 0.3.0 LANGUAGES C CXX)
+project(TheHorseman VERSION 0.3.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,7 +19,8 @@ juce_add_plugin(TheHorseman
     PLUGIN_MANUFACTURER_CODE Hrsm
     PLUGIN_CODE Hors
     FORMATS VST3 Standalone AU
-    PRODUCT_NAME "The Horseman"        # The Unicorn since December 2026: the file names, the IDs and the name DAWs look it up by stay
+    PRODUCT_NAME "The Horseman"        # the file names stay, so an update replaces the old plugin
+    PLUGIN_NAME "The Unicorn"         # what DAWs list it under
     BUNDLE_ID com.ufxaudio.thehorseman
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "The Unicorn needs your audio input to process it."

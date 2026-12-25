@@ -31,7 +31,6 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    void parentHierarchyChanged() override;
 
 private:
     using SA = juce::AudioProcessorValueTreeState::SliderAttachment;
