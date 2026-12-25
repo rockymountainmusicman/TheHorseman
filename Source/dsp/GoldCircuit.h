@@ -18,6 +18,7 @@
 // ---------------------------------------------------------------------------
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include "Adaa.h"
 
@@ -271,19 +272,123 @@ private:
     double v = 0.0;
 };
 
-// The clipper's curve as an ADAA table (the same circuit equation, solved once for every input voltage), shared by all
-// channels.
-inline const ufx::adaa::TableCurve& clipperTable()
+// ------------------------------- diode choices -----------------------------
+// What can sit on each side of the clipper: side A conducts on the positive half of the wave, side B on the negative.
+// Germanium on both sides is the circuit as built. With two different sides the wave clips unevenly, which adds even
+// harmonics.
+enum Diode { germanium, schottky, silicon, redLed, zener, numDiodes };
+
+// I = Is (exp (v / slope) - 1), typical values. "clips at" is the level a driven-hard clipper settles near.
+struct DiodeModel { double Is, slope; };
+inline DiodeModel diodeModel (int d)
 {
-    static const ufx::adaa::TableCurve t = []
+    switch (d)
     {
-        ufx::adaa::DiodePairSolver d;
-        d.R = parts::R13; d.Is = parts::diodeIs; d.vf = d.vr = parts::diodeN * parts::thermalV;
-        ufx::adaa::TableCurve c; c.build (d, 64.0, 0.05, 2048); return c;
-    }();
-    return t;
+        case schottky: return { 1.6e-7, 1.10 * parts::thermalV };      // BAT41 type, clips at 0.3 V
+        case silicon:  return { 2.52e-9, 1.752 * parts::thermalV };    // 1N4148, clips at 0.65 V
+        case redLed:   return { 1.4e-20, 1.70 * parts::thermalV };     // clips at 1.75 V
+        case zener:    return { 1.0e-6, 0.47 };                        // two 3.3 V Zeners back to back: 4 V at 5 mA, and
+                                                                       // a soft knee, as low-voltage Zeners have
+        default:       return { parts::diodeIs, parts::diodeN * parts::thermalV };
+    }
 }
 
+constexpr int numPairs = numDiodes * numDiodes;
+inline int pairIndex (int a, int b) { return std::clamp (a, 0, numDiodes - 1) * numDiodes + std::clamp (b, 0, numDiodes - 1); }
+
+// R13 into diode A one way and diode B the other: solves (x - y) / R13 = Ia (y) - Ib (-y).
+struct DiodeSidesSolver
+{
+    DiodeModel a, b;
+    double operator() (double x) const
+    {
+        const double big = std::abs (x) / parts::R13;
+        double y = x > 0.0 ? a.slope * std::log1p (big / a.Is) : -b.slope * std::log1p (big / b.Is);   // all of x across R13
+        if (std::abs (y) > std::abs (x)) y = x;
+        for (int it = 0; it < 80; ++it)
+        {
+            const double ea = std::exp (std::clamp ( y / a.slope, -60.0, 60.0));
+            const double eb = std::exp (std::clamp (-y / b.slope, -60.0, 60.0));
+            const double F  = (x - y) / parts::R13 - a.Is * (ea - 1.0) + b.Is * (eb - 1.0);
+            const double dF = -1.0 / parts::R13 - a.Is / a.slope * ea - b.Is / b.slope * eb;
+            const double dy = std::clamp (-F / dF, -0.25, 0.25);
+            y += dy;
+            if (std::abs (dy) < 1.0e-13) break;
+        }
+        return y;
+    }
+};
+
+// The op-amp's rail, then the diodes: alias-suppressed as a pair with one band split.
+using ClipStage = ufx::adaa::SplitShaper<ufx::adaa::SoftLimit, ufx::adaa::TableRef>;
+
+// Every pair's curve as an ADAA table (the circuit equation, solved once for every input voltage) and a clip stage ready
+// to copy. Built once, off the audio thread, and shared by all channels.
+struct ClipperBank
+{
+    std::array<ufx::adaa::TableCurve, numPairs> table;
+    std::array<ClipStage, numPairs> stage;
+    std::array<double, numPairs> limit {};
+
+    ClipperBank()
+    {
+        for (int a = 0; a < numDiodes; ++a)
+            for (int b = 0; b < numDiodes; ++b)
+            {
+                const auto i = (size_t) pairIndex (a, b);
+                if (a == germanium && b == germanium)
+                {
+                    ufx::adaa::DiodePairSolver d;
+                    d.R = parts::R13; d.Is = parts::diodeIs; d.vf = d.vr = parts::diodeN * parts::thermalV;
+                    table[i].build (d, 64.0, 0.05, 2048);
+                }
+                else
+                    table[i].build (DiodeSidesSolver { diodeModel (a), diodeModel (b) }, 64.0, 0.05, 2048);
+                limit[i] = std::max (std::abs (table[i].f (parts::gainRailVolts)), std::abs (table[i].f (-parts::gainRailVolts)));
+                stage[i] = ClipStage { { parts::gainRailVolts }, { &table[i] } };
+                stage[i].curveChanged();        // builds its gain table here, so prepare() has nothing slow left to do
+            }
+    }
+    ClipperBank (const ClipperBank&) = delete;
+};
+inline const ClipperBank& clipperBank() { static const ClipperBank b; return b; }
+inline const ufx::adaa::TableCurve& clipperTable() { return clipperBank().table[0]; }   // germanium on both sides
+
+// The level match: how many dB louder each pair is than germanium at the same knobs, by gain setting. Measured (K-weighted)
+// on three dry Telecaster recordings; harder or softer playing moves it by a dB or two.
+constexpr int numLoudnessPoints = 8;
+constexpr double loudnessGains[numLoudnessPoints] { 0.0, 0.1, 0.2, 0.35, 0.5, 0.7, 0.85, 1.0 };
+inline double pairLoudness (int a, int b, double gainKnob)
+{
+    static constexpr double dB[15][numLoudnessPoints] {
+        { 0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0 },     // germanium + germanium
+        { 0, -0.1, -0.1, -0.2, -0.2, -0.3, -0.3, -0.5 },     // germanium + Schottky
+        { 0,  0.2,  0.3,  0.5,  0.8,  1.3,  2.0,  3.1 },     // germanium + silicon
+        { 0,  0.2,  0.4,  0.6,  0.9,  1.7,  3.3,  8.0 },     // germanium + LED
+        { 0,  0.2,  0.3,  0.6,  0.9,  1.7,  3.3,  9.4 },     // germanium + Zener
+        { 0, -0.2, -0.3, -0.4, -0.5, -0.6, -0.8, -1.1 },     // Schottky + Schottky
+        { 0,  0.0,  0.2,  0.3,  0.5,  1.0,  1.7,  2.8 },     // Schottky + silicon
+        { 0,  0.1,  0.2,  0.4,  0.7,  1.5,  3.1,  7.8 },     // Schottky + LED
+        { 0,  0.1,  0.2,  0.4,  0.6,  1.5,  3.1,  9.2 },     // Schottky + Zener
+        { 0,  0.8,  1.2,  1.6,  2.1,  3.0,  3.9,  5.3 },     // silicon + silicon
+        { 0,  0.8,  1.2,  1.7,  2.2,  3.3,  4.9,  9.1 },     // silicon + LED
+        { 0,  0.8,  1.2,  1.7,  2.2,  3.3,  4.9, 10.2 },     // silicon + Zener
+        { 0,  1.0,  1.4,  2.0,  2.7,  4.3,  6.5, 11.6 },     // LED + LED
+        { 0,  1.0,  1.4,  2.0,  2.7,  4.3,  6.5, 12.3 },     // LED + Zener
+        { 0,  1.0,  1.4,  2.0,  2.7,  4.3,  6.6, 12.9 },     // Zener + Zener
+    };
+    a = std::clamp (a, 0, numDiodes - 1); b = std::clamp (b, 0, numDiodes - 1);
+    const int lo = std::min (a, b), hi = std::max (a, b);
+    const auto& row = dB[lo * numDiodes - lo * (lo - 1) / 2 + hi - lo];
+    int i = 0;
+    while (i < numLoudnessPoints - 2 && gainKnob > loudnessGains[i + 1]) ++i;
+    const double t = std::clamp ((gainKnob - loudnessGains[i]) / (loudnessGains[i + 1] - loudnessGains[i]), 0.0, 1.0);
+    return row[i] + (row[i + 1] - row[i]) * t;
+}
+inline double diodeMakeup (int a, int b, double gainKnob)
+{
+    return a == germanium && b == germanium ? 1.0 : std::pow (10.0, -pairLoudness (a, b, gainKnob) / 20.0);
+}
 // ------------------------------- the effect --------------------------------
 struct ChannelParams
 {
@@ -291,6 +396,7 @@ struct ChannelParams
     double cleanFade = cleanFadeNeutral;             // 0.7 = as the circuit is built
     double clipFreq = clipFilterNeutral;             // Hz, 1500 = as the circuit is built
     double inGain = 1.0, outGain = 1.0;              // linear, applied to FS audio
+    int    diodeA = germanium, diodeB = germanium;   // the clipper's two sides (see Diode)
     bool   active = true;
 };
 
@@ -305,9 +411,13 @@ public:
         sumLP.c   = lowpassMatched (1.0 / (2.0 * pi * parts::R20 * parts::C13), fs);   // 495 Hz
         input.prepare (fs); blend.prepare (fs);
         outHP.c   = highpass1 (3.4, fs);       // C15 4u7 into the level pot
-        clip.prepare (fs, 6000.0, std::abs (clipperTable().f (parts::gainRailVolts)));
+        clip = clipperBank().stage;
+        for (size_t i = 0; i < clip.size(); ++i) { clip[i].prepare (fs, 6000.0, clipperBank().limit[i]); c10HP[i].c = highpass1 (3.4, fs); }
+        fadeStep = 1.0 / (0.010 * fs);
         reset();
         current = target;
+        pair = nextPair = pairIndex (target.diodeA, target.diodeB); fade = 0.0;
+        makeup = diodeMakeup (target.diodeA, target.diodeB, target.gain);
         bypassMix = target.active ? 1.0 : 0.0;
         refresh();
     }
@@ -316,7 +426,9 @@ public:
     {
         inHP.reset(); c9HP.reset(); input.reset(); blend.reset(); sumLP.reset();
         clipTone.reset(); outHP.reset(); stage.reset(); treble.reset(); clipper.reset();
-        clip.reset(); rail2.reset(); for (int i = 0; i < 2; ++i) { matchClean[i].reset(); matchLow[i].reset(); }
+        for (auto& c : clip) c.reset();
+        for (auto& h : c10HP) h.reset();
+        rail2.reset(); for (int i = 0; i < 2; ++i) { matchClean[i].reset(); matchLow[i].reset(); }
     }
 
     void setTarget (const ChannelParams& p) { target = p; }
@@ -332,6 +444,13 @@ public:
         current.outGain += (target.outGain - current.outGain) * s;
         current.cleanFade += (target.cleanFade - current.cleanFade) * s;
         current.clipFreq  += (target.clipFreq  - current.clipFreq)  * s;
+        makeup          += (diodeMakeup (target.diodeA, target.diodeB, current.gain) - makeup) * s;
+        if (nextPair == pair)                        // other diodes: start them from rest and cross over to them
+            if (const int wanted = pairIndex (target.diodeA, target.diodeB); wanted != pair)
+            {
+                nextPair = wanted; fade = 0.0;
+                clip[(size_t) wanted].reset(); c10HP[(size_t) wanted].reset();
+            }
         bypassMix       += ((target.active ? 1.0 : 0.0) - bypassMix) * s;
         refresh();
     }
@@ -349,7 +468,14 @@ public:
         // gain path
         // gainRailVolts tanh (g / gainRailVolts), C9's 3 Hz coupling (run first), then the diode clipper: alias-suppressed
         // as a pair with the band split (ADAA on the band below 6 kHz, their describing-function gain above)
-        double g = clip.process (c9HP.process (stage.process (drive)));
+        const double intoClip = c9HP.process (stage.process (drive));
+        double g = clipPair (pair, intoClip);
+        if (nextPair != pair)
+        {
+            fade += fadeStep;
+            g += (clipPair (nextPair, intoClip) - g) * std::min (fade, 1.0);
+            if (fade >= 1.0) pair = nextPair;
+        }
         g = clipTone.process (g);
 
         // The clean side goes through the same linear response as the two ADAA stages on the gain side, so the blend
@@ -361,12 +487,20 @@ public:
         double sum = sumLP.process ((low + blend.process (clean, g)) * R20);
         sum = rail2.process (sum);                       // clean up to about 10 V, then a soft knee, alias-suppressed
         sum = treble.process (sum);
-        double w = outHP.process (sum) * current.volume * current.volume * 0.3 * current.outGain;
+        double w = outHP.process (sum) * current.volume * current.volume * 0.3 * current.outGain * makeup;
 
         return bypassMix * w + (1.0 - bypassMix) * x;
     }
 
 private:
+    // An uneven pair leaves a constant voltage behind; C10 after the diodes blocks it. (An even pair makes none, so it
+    // skips the filter.)
+    double clipPair (int i, double x)
+    {
+        const double y = clip[(size_t) i].process (x);
+        return i / numDiodes == i % numDiodes ? y : c10HP[(size_t) i].process (y);
+    }
+
     void refresh()
     {
         stage.c  = gainStageCoeffs (current.gain, fs);
@@ -383,7 +517,10 @@ private:
     InputNetwork input;
     BlendNetwork blend;
     DiodeClipper clipper;                            // the plain clipper (kept for the tests and the editor)
-    ufx::adaa::SplitShaper<ufx::adaa::SoftLimit, ufx::adaa::TableRef> clip { { parts::gainRailVolts }, { &clipperTable() } };
+    std::array<ClipStage, numPairs> clip;            // one per pair of diodes; only the chosen one runs
+    std::array<Biquad, numPairs> c10HP;
+    int pair = 0, nextPair = 0;
+    double fade = 0.0, fadeStep = 1.0, makeup = 1.0;
     ufx::adaa::Shaper<ufx::adaa::KneeLimit> rail2 { ufx::adaa::KneeLimit { parts::railVolts, 0.8 } };
     ufx::adaa::LinearMatch matchClean[2], matchLow[2];
 };

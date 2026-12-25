@@ -146,6 +146,49 @@ int main()
         CHECK (std::abs (tone (byp, 192.0, fs) - 0.3) < 0.01, "bypass passes input at unity");
     }
 
+    // 5. Diode choices
+    {
+        // each pair clips where its diodes conduct, and both sides of an uneven pair keep their own level
+        const double expected[] { 0.33, 0.29, 0.65, 1.75, 3.3 };
+        for (int a = 0; a < gold::numDiodes; ++a)
+            for (int b = 0; b < gold::numDiodes; ++b)
+            {
+                const auto& c = gold::clipperBank().table[(size_t) gold::pairIndex (a, b)];
+                CHECK (std::abs (c.f (4.5) - expected[a]) < 0.03 * expected[a] + 0.01, "side A clips at its diode's level");
+                CHECK (std::abs (c.f (-4.5) + expected[b]) < 0.03 * expected[b] + 0.01, "side B clips at its diode's level");
+                double prev = c.f (-6.0); bool mono = true;
+                for (double v = -6.0; v <= 6.0; v += 0.01) { mono = mono && c.f (v) >= prev; prev = c.f (v); }
+                CHECK (mono, "diode curve monotonic");
+            }
+
+        gold::ChannelParams p; p.gain = 0.7; p.volume = 0.6;
+        const auto even = run (p, 192.0, 0.2, fs);
+        p.diodeB = gold::silicon;
+        const auto uneven = run (p, 192.0, 0.2, fs);
+        CHECK (tone (uneven, 384.0, fs) > 0.02 * tone (uneven, 192.0, fs), "an uneven pair adds the 2nd harmonic");
+        CHECK (tone (even, 384.0, fs) < 1.0e-4 * tone (even, 192.0, fs), "an even pair does not");
+        double dc = 0; for (double v : uneven) dc += v / (double) uneven.size();
+        CHECK (std::abs (dc) < 0.002, "an uneven pair leaves no DC");
+
+        // changing diodes while playing: no click (the largest step between samples stays that of the wave itself)
+        for (int to = 1; to < gold::numPairs; ++to)
+        {
+            gold::GoldChannel ch; gold::ChannelParams q; q.gain = 0.6; q.volume = 0.6; ch.setTarget (q); ch.prepare (48000.0);
+            double prev = 0, before = 0, during = 0;
+            for (int i = 0; i < 24000; ++i)
+            {
+                if (i == 12000) { q.diodeA = to / gold::numDiodes; q.diodeB = to % gold::numDiodes; ch.setTarget (q); }
+                if (i % 16 == 0) ch.updateCoefficients();
+                const double y = ch.process (0.2 * std::sin (2 * gold::pi * 192.0 * i / 48000.0)), step = std::abs (y - prev);
+                prev = y;
+                if (i > 6000 && i < 12000) before = std::max (before, step);
+                if (i >= 12000) during = std::max (during, step);
+                CHECK (std::isfinite (y), "finite while the diodes change");
+            }
+            CHECK (during < 2.5 * before, "no click when the diodes change");
+        }
+    }
+
     std::printf (failures ? "%d FAILURES\n" : "All DSP tests passed\n", failures);
     return failures ? 1 : 0;
 }
