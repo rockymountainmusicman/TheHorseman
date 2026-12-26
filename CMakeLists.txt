@@ -14,12 +14,19 @@ FetchContent_Declare(
     GIT_SHALLOW ON)
 FetchContent_MakeAvailable(JUCE)
 
+# File names: Windows and the Mac keep the old one, so updates replace the old plugin and sessions find it by its file.
+# Linux had no earlier users, so its files have the new name. The codes and the bundle ID are the same on every system.
+set(FILE_NAME "The Horseman")
+if(UNIX AND NOT APPLE)
+    set(FILE_NAME "The Unicorn")
+endif()
+
 juce_add_plugin(TheHorseman
     COMPANY_NAME "Umberfield Audio"
     PLUGIN_MANUFACTURER_CODE Hrsm
     PLUGIN_CODE Hors
     FORMATS VST3 Standalone AU
-    PRODUCT_NAME "The Horseman"        # the file names stay, so an update replaces the old plugin
+    PRODUCT_NAME "${FILE_NAME}"
     PLUGIN_NAME "The Unicorn"         # what DAWs list it under
     BUNDLE_ID com.ufxaudio.thehorseman
     MICROPHONE_PERMISSION_ENABLED TRUE

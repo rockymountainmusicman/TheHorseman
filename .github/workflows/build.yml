@@ -55,7 +55,7 @@ jobs:
 
       - name: Linux package
         if: runner.os == 'Linux'
-        run: bash installer/linux/make-tar.sh build/TheHorseman_artefacts/Release TheHorseman
+        run: bash installer/linux/make-tar.sh build/TheHorseman_artefacts/Release TheUnicorn
 
       - name: Windows installer
         if: runner.os == 'Windows'
@@ -78,4 +78,4 @@ jobs:
           path: |
             dist/TheHorseman-Setup.exe
             dist/VST3
-            dist/TheHorseman-Linux.tar.gz
+            dist/TheUnicorn-Linux.tar.gz
